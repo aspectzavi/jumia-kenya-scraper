@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block body %}
+<h1 class="card-title" style="font-size:1.5rem;margin-bottom:0.5rem;">{{ cat.slug }}</h1>
+{% if active_job and active_job.status in ('queued','running') %}
+<span class="badge info" style="font-size:0.8rem">scraping…</span>
+{% endif %}
+
+<div class="card" style="margin-bottom:1rem;">
+  <div class="card-body">
+    <div class="filter" style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap">
+      <a class="btn btn-sm btn-outline" href="{{ url_for('index') }}">← Back</a>
+      {% if not (active_job and active_job.status in ('queued','running')) %}
+      <form method="post" action="{{ url_for('scrape') }}" style="margin:0;display:flex;gap:0.5rem;align-items:center">
+        <input name="slug" type="hidden" value="{{ cat.slug }}">
+        <input name="pages" type="number" min="1" value="1" class="form-control" style="width:80px;">
+        <label class="form-label" style="margin:0;font-size:0.85rem;display:flex;align-items:center;gap:0.25rem"><input name="all_pages" type="checkbox" style="margin:0;"> All pages</label>
+        <label class="form-label" style="margin:0;font-size:0.85rem;display:flex;align-items:center;gap:0.25rem"><input name="detail" type="checkbox" style="margin:0;"> Detail</label>
+        <label class="form-label" style="margin:0;font-size:0.85rem;display:flex;align-items:center;gap:0.25rem"><input name="force" type="checkbox" style="margin:0;"> Force</label>
+        <input name="max_age" type="number" min="1" value="24" class="form-control" style="width:80px;">
+        <input name="concurrency" type="number" min="1" value="1" class="form-control" style="width:80px;">
+        <button class="btn btn-primary btn-sm" type="submit">Run Scraper</button>
+      </form>
+      {% else %}
+      <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin-bottom:0.5rem;">
+        <span class="badge warn" style="font-size:0.85rem">Scraping {{ cat.slug }}…</span>
+        <a class="btn btn-sm btn-outline" href="{{ url_for('progress_page') }}">View live progress</a>
+      </div>
+      {% endif %}
+      <form method="get" style="margin:0;display:flex;gap:0.5rem;align-items:center">
+        <input name="q" placeholder="Search title" value="{{ q or '' }}" class="form-control" style="width:220px;">
+        <input name="min_price" type="number" placeholder="Min KSh" value="{{ min_price or '' }}" class="form-control" style="width:110px;">
+        <input name="max_price" type="number" placeholder="Max KSh" value="{{ max_price or '' }}" class="form-control" style="width:110px;">
+        <select name="sort" class="form-control" style="width:150px;">
+          <option value="price_asc" {% if sort=='price_asc' %}selected{% endif %}>Price low→high</option>
+          <option value="price_desc" {% if sort=='price_desc' %}selected{% endif %}>Price high→low</option>
+          <option value="name" {% if sort=='name' %}selected{% endif %}>Name A→Z</option>
+        </select>
+        <button class="btn btn-primary btn-sm" type="submit">Filter</button>
+        <a class="btn btn-sm btn-outline" href="{{ url_for('category_detail', slug=cat.slug) }}">Clear</a>
+      </form>
+    </div>
+    <script>
+    (async function(){
+      const slug = '{{ cat.slug }}';
+      const r = await fetch('/scrape/status/' + encodeURIComponent(slug));
+      const j = await r.json();
+      if (j.status === 'running') {
+        setTimeout(() => location.reload(), 2000);
+      }
+    })();
+    </script>
+  </div>
+</div>
+
+<p class="muted" style="margin-bottom:0.75rem;">{{ total }} product{{ 's' if total!=1 else '' }} &nbsp;|&nbsp; page {{ page }} of {{ pages }}</p>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:50px;"></th>
+          <th>Image</th>
+          <th>Product</th>
+          <th class="kesh" style="text-align:right;">Price</th>
+          <th class="muted kesh" style="text-align:right;">Old Price</th>
+          <th class="kesh" style="text-align:right;">Drop</th>
+          <th class="kesh" style="text-align:right;">Rating</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for p in products %}
+      <tr>
+        <td><input type="checkbox" name="sku" value="{{ p.sku }}" class="row-select" style="width:16px;height:16px;"></td>
+        <td>
+          {% if p.image_url and p.image_url|length>5 %}
+          <img class="thumb" src="{{ p.image_url }}">
+          {% else %}<span class="muted">—</span>{% endif %}
+        </td>
+        <td><a href="{{ url_for('product_detail', sku=p.sku) }}">{{ p.title }}</a></td>
+        <td class="kesh">{% if p.price_kes %}KSh {{ p.price_kes }}{% else %}—{% endif %}</td>
+        <td class="muted kesh">{% if p.old_price_kes %}KSh {{ p.old_price_kes }}{% else %}—{% endif %}</td>
+        <td class="kesh">{% if p.discount_pct %}<span class="badge-drop">-{{ p.discount_pct }}%</span>{% else %}—{% endif %}</td>
+        <td class="kesh">{% if p.rating is not none %}{{ p.rating }}{% else %}—{% endif %}</td>
+        <td><a class="btn btn-sm btn-outline" href="{{ url_for('product_detail', sku=p.sku) }}">View</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="empty">No products found.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="pagination">
+  {% if page>1 %}<a href="{{ url_for('category_detail', slug=cat.slug, q=q, min_price=min_price, max_price=max_price, sort=sort, page=page-1) }}">‹ Prev</a>{% else %}<span>‹ Prev</span>{% endif %}
+  {% for i in range(1, pages+1) %}
+  {% if i==page %}<span class="current">{{ i }}</span>{% else %}<a href="{{ url_for('category_detail', slug=cat.slug, q=q, min_price=min_price, max_price=max_price, sort=sort, page=i) }}">{{ i }}</a>{% endif %}
+  {% endfor %}
+  {% if page<pages %}<a href="{{ url_for('category_detail', slug=cat.slug, q=q, min_price=min_price, max_price=max_price, sort=sort, page=page+1) }}">Next ›</a>{% else %}<span>Next ›</span>{% endif %}
+</div>
+{% endblock %}

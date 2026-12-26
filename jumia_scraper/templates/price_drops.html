@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block body %}
+<h1 class="card-title" style="font-size:1.5rem;margin-bottom:0.5rem;">Price Drops</h1>
+<p class="muted" style="margin-bottom:1rem;">Products where current price is lower than the previously recorded old price (Jumia's listed discount).</p>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Product</th><th>Category</th><th class="kesh" style="text-align:right;">Current Price</th><th class="muted kesh" style="text-align:right;">Old Price</th><th class="kesh" style="text-align:right;">Drop</th><th class="muted">Last Updated</th><th>View</th></tr></thead>
+      <tbody>
+      {% for p in products %}
+      <tr>
+        <td>{{ p.title }}</td>
+        <td>{{ p.category_id }}</td>
+        <td class="kesh">KSh {{ p.price_kes }}</td>
+        <td class="muted kesh" style="text-decoration:line-through">KSh {{ p.old_price_kes }}</td>
+        <td class="kesh" style="color:var(--danger);font-weight:600">-{{ ((p.old_price_kes - p.price_kes) / p.old_price_kes * 100)|round(0) }}%</td>
+        <td class="muted">{{ p.updated_at }}</td>
+        <td><a class="btn btn-sm btn-outline" href="{{ url_for('product_detail', sku=p.sku) }}">View</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="empty">No price drops detected.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<p class="muted" style="margin-top:1rem;">
+  <a href="{{ url_for('index') }}">← Back to overview</a> &nbsp;|&nbsp; <a href="{{ url_for('runs') }}">View scrape runs</a>
+</p>
+{% endblock %}

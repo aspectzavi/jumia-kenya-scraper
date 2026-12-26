@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% block body %}
+<h1 class="card-title" style="font-size:1.5rem;margin-bottom:1rem;">Overview</h1>
+
+{% if scheds %}
+<div class="card" style="margin-bottom:1rem;">
+  <div class="card-body">
+    <div class="card-header"><div class="card-title">⏰ Scheduled Scrapes</div></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Category</th><th>Interval</th><th>Pages</th><th>Detail</th><th>Status</th><th class="muted">Next Run</th><th class="muted">Last Run</th></tr></thead>
+        <tbody>
+        {% for s in scheds %}
+        <tr>
+          <td>{{ s.category }}</td>
+          <td>{{ s.interval }}</td>
+          <td class="kesh">{{ s.pages }}</td>
+          <td>{{ 'Yes' if s.detail else 'No' }}</td>
+          <td><span class="badge {{ 'ok' if s.enabled else '' }}">{{ 'Enabled' if s.enabled else 'Disabled' }}</span></td>
+          <td class="muted">{{ s.next_run_at or '—' }}</td>
+          <td class="muted">{{ s.last_run_at or '—' }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="muted" style="margin-top:0.75rem;">Auto-alerts: When a scheduled scrape finds new price drops, Telegram alerts are sent automatically to subscribers.</p>
+  </div>
+</div>
+{% endif %}
+
+<div class="stats">
+  <div class="stat">
+    <div class="v">{{ total_products }}</div>
+    <div class="l">Products Scraped</div>
+  </div>
+  <div class="stat">
+    <div class="v">{{ cats|length }}</div>
+    <div class="l">Categories Tracked</div>
+  </div>
+  <div class="stat">
+    <div class="v">{{ runs|length }}</div>
+    <div class="l">Recent Runs</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">Quick Scrape</div>
+  </div>
+  <form id="scrape-form" method="post" action="{{ url_for('scrape') }}" style="margin-bottom:1rem;display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap">
+    <div class="form-group" style="margin:0;">
+      <label class="form-label">Category</label>
+      <select name="slug" class="form-control">
+        {% for c in cats %}<option value="{{ c.slug }}">{{ c.slug }}</option>{% endfor %}
+      </select>
+    </div>
+    <label class="form-label" style="margin:0;align-self:center;"><input name="all_categories" type="checkbox" style="margin:0 0.4rem 0 0;"> All categories</label>
+    <div class="form-group" style="margin:0;">
+      <label class="form-label">Pages</label>
+      <input name="pages" type="number" min="1" value="1" class="form-control" style="width:90px;">
+    </div>
+    <label class="form-label" style="margin:0;align-self:center;"><input name="all_pages" type="checkbox" style="margin:0 0.4rem 0 0;"> All pages</label>
+    <label class="form-label" style="margin:0;align-self:center;"><input name="detail" type="checkbox" style="margin:0 0.4rem 0 0;"> Detail</label>
+    <label class="form-label" style="margin:0;align-self:center;"><input name="force" type="checkbox" style="margin:0 0.4rem 0 0;"> Force re-scrape</label>
+    <div class="form-group" style="margin:0;">
+      <label class="form-label">Max age (h)</label>
+      <input name="max_age" type="number" min="1" value="24" class="form-control" style="width:100px;">
+    </div>
+    <div class="form-group" style="margin:0;">
+      <label class="form-label">Concurrency</label>
+      <input name="concurrency" type="number" min="1" value="1" class="form-control" style="width:90px;">
+    </div>
+    <button class="btn btn-primary" type="submit" id="scrape-btn">Run Scraper</button>
+    <span id="scrape-status" style="margin-left:0.75rem;font-size:0.9rem;color:var(--muted)"></span>
+  </form>
+
+  <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.75rem;">
+    <button class="btn btn-sm btn-outline" type="button" onclick="submitForm('resume-form')">Resume interrupted runs</button>
+    <button class="btn btn-sm btn-outline" type="button" onclick="submitForm('initdb-form')">Init DB</button>
+    <button class="btn btn-sm btn-outline" type="button" onclick="submitForm('discover-form')">Discover categories</button>
+  </div>
+</div>
+
+<form id="resume-form" method="post" action="{{ url_for('resume') }}" style="display:none"></form>
+<form id="initdb-form" method="post" action="{{ url_for('init_db_route') }}" style="display:none"></form>
+<form id="discover-form" method="post" action="{{ url_for('discover') }}" style="display:none"></form>
+
+<script>
+function submitForm(formId){ document.getElementById(formId).submit(); }
+const form = document.getElementById('scrape-form');
+const btn = document.getElementById('scrape-btn');
+const status = document.getElementById('scrape-status');
+let pollTimer = null;
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const formData = new FormData(form);
+  const slug = formData.get('slug');
+  btn.disabled = true;
+  btn.textContent = 'Running…';
+  status.textContent = '';
+  const resp = await fetch('/scrape', { method: 'POST', body: formData, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+  if (resp.ok) {
+    pollTimer = setInterval(() => pollStatus(slug), 1500);
+  } else {
+    btn.disabled = false;
+    btn.textContent = 'Run Scraper';
+    status.textContent = 'Failed to start.';
+    status.style.color = 'var(--danger)';
+  }
+});
+async function pollStatus(slug) {
+  const r = await fetch('/scrape/status/' + encodeURIComponent(slug));
+  const j = await r.json();
+  if (j.status === 'running') {
+    status.textContent = 'Scraping…';
+    status.style.color = 'var(--accent)';
+  } else if (j.status === 'done') {
+    clearInterval(pollTimer);
+    btn.disabled = false;
+    btn.textContent = 'Run Scraper';
+    const t = j.totals || {};
+    status.textContent = `Done: ${t.new ?? 0} new, ${t.updated ?? 0} updated, ${t.skipped ?? 0} skipped`;
+    status.style.color = 'var(--success)';
+    location.reload();
+  } else if (j.status === 'failed') {
+    clearInterval(pollTimer);
+    btn.disabled = false;
+    btn.textContent = 'Run Scraper';
+    status.textContent = 'Failed: ' + (j.error || 'unknown');
+    status.style.color = 'var(--danger)';
+  } else {
+    status.textContent = 'Idle';
+  }
+}
+</script>
+
+<div class="card" style="margin-top:1.5rem;">
+  <div class="card-header">
+    <div class="card-title">Categories</div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Category</th><th>Products</th><th>Last Scraped</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+      {% for c in cats %}
+      <tr>
+        <td>{{ c.slug }}</td>
+        <td class="kesh">{{ counts.get(c.id,0) }}</td>
+        <td class="muted">{{ c.last_scraped_at or "—" }}</td>
+        <td><a class="btn btn-sm btn-outline" href="{{ url_for('category_detail', slug=c.slug) }}">View</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="empty">No categories scraped yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">Recent Scrape Runs</div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Started</th><th>Category</th><th>Status</th><th>Pages</th><th>New</th><th>Updated</th></tr></thead>
+      <tbody>
+      {% for r in runs %}
+      <tr>
+        <td>{{ r.started_at }}</td>
+        <td>{{ r.category }}</td>
+        <td><span class="badge {{ 'ok' if r.status=='done' else 'err' }}">{{ r.status }}</span></td>
+        <td class="kesh">{{ r.pages_scraped }}</td>
+        <td class="kesh">{{ r.products_new }}</td>
+        <td class="kesh">{{ r.products_updated }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="empty">No runs yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

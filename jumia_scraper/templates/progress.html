@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block body %}
+<h1 class="card-title" style="font-size:1.5rem;margin-bottom:1rem;">Live Scrape Progress</h1>
+
+<div class="card">
+  <div class="card-body">
+    {% if jobs %}
+      {% for slug, job in jobs.items() %}
+      <div style="margin-bottom:1rem;">
+        <div class="card-header">
+          <div class="card-title">{{ slug }}</div>
+          <span class="badge {{ 'ok' if job.status=='done' else 'err' if job.status=='failed' else 'info' }}">{{ job.status }}</span>
+        </div>
+        <div style="margin-bottom:0.75rem;">
+          <div style="display:flex;justify-content:space-between;font-size:0.85rem;margin-bottom:0.25rem;">
+            <span>Page</span> <span class="kesh">{{ job.page }}</span>
+          </div>
+          <div class="progress-bar" style="height:8px;background:#f1f5f9;border-radius:4px;overflow:hidden;">
+            <div class="progress-fill" style="width:{{ (job.page / job.total_pages * 100) if job.total_pages else 0 }}%;background:var(--accent);height:100%;"></div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:0.5rem;text-align:center;">
+          <div style="background:#f8fafc;padding:0.75rem;border-radius:6px;border:1px solid var(--border)">
+            <div style="font-size:0.75rem;color:var(--muted);text-transform:uppercase;">New</div>
+            <div class="kesh" style="font-size:1.25rem;font-weight:700;">{{ job.new }}</div>
+          </div>
+          <div style="background:#f8fafc;padding:0.75rem;border-radius:6px;border:1px solid var(--border)">
+            <div style="font-size:0.75rem;color:var(--muted);text-transform:uppercase;">Updated</div>
+            <div class="kesh" style="font-size:1.25rem;font-weight:700;">{{ job.updated }}</div>
+          </div>
+          <div style="background:#f8fafc;padding:0.75rem;border-radius:6px;border:1px solid var(--border)">
+            <div style="font-size:0.75rem;color:var(--muted);text-transform:uppercase;">Skipped</div>
+            <div class="kesh" style="font-size:1.25rem;font-weight:700;">{{ job.skipped }}</div>
+          </div>
+          <div style="background:#f8fafc;padding:0.75rem;border-radius:6px;border:1px solid var(--border)">
+            <div style="font-size:0.75rem;color:var(--muted);text-transform:uppercase;">Errors</div>
+            <div class="kesh" style="font-size:1.25rem;font-weight:700;color:var(--danger);">{{ job.errors }}</div>
+          </div>
+        </div>
+        {% if job.current_product %}
+        <div style="margin-top:0.75rem;font-size:0.85rem;color:var(--muted);">
+          Current: {{ job.current_product }}
+        </div>
+        {% endif %}
+        {% if job.error %}
+        <div style="margin-top:0.75rem;color:var(--danger);font-size:0.85rem;">{{ job.error }}</div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    {% else %}
+    <div class="empty">No active scrapes running.</div>
+    {% endif %}
+  </div>
+</div>
+
+<p class="muted"><a href="{{ url_for('index') }}">← Back to overview</a></p>
+
+<script>
+(async function poll() {
+  try {
+    const r = await fetch('/scrape/progress/all');
+    const jobs = await r.json();
+    const container = document.querySelector('.card .card-body');
+    if (Object.keys(jobs).length === 0) {
+      container.innerHTML = '<div class="empty">No active scrapes running.</div>';
+      return;
+    }
+    setTimeout(poll, 1500);
+  } catch (e) {
+    setTimeout(poll, 3000);
+  }
+})();
+</script>
+{% endblock %}

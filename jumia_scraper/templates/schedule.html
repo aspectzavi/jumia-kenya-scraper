@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block body %}
+<h1 class="card-title" style="font-size:1.5rem;margin-bottom:0.5rem;">Schedules</h1>
+<p class="muted" style="margin-bottom:1rem;">Configure recurring scrapes per category. Enabled categories are scraped in the background at the chosen interval.</p>
+
+<div class="card" style="margin-bottom:1.5rem;">
+  <div class="card-body">
+    <h2 style="font-size:1rem;margin-bottom:0.75rem;">Add / configure schedule</h2>
+    <form method="post" action="{{ url_for('schedule_configure', category='new') }}" style="margin-bottom:0;display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap">
+      <input name="category" type="text" placeholder="Category slug (e.g. smartphones)" required class="form-control" style="width:260px;">
+      <label class="form-label" style="margin:0;font-size:0.85rem;">Interval</label>
+      <select name="interval" class="form-control" style="width:140px;">
+        <option value="hourly">Hourly</option>
+        <option value="daily" selected>Daily</option>
+      </select>
+      <label class="form-label" style="margin:0;font-size:0.85rem;">Pages</label>
+      <input name="pages" type="number" min="1" value="1" class="form-control" style="width:80px;">
+      <label class="form-label" style="margin:0;font-size:0.85rem;display:flex;align-items:center;gap:0.25rem"><input name="detail" type="checkbox" style="margin:0;"> Detail</label>
+      <button class="btn btn-primary" type="submit">Create / Update</button>
+    </form>
+  </div>
+</div>
+
+<h2 style="font-size:1rem;margin-bottom:0.5rem;">Existing schedules</h2>
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Category</th><th>Enabled</th><th>Interval</th><th class="kesh">Pages</th><th>Detail</th><th class="muted">Next run</th><th class="muted">Last run</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for s in scheds %}
+      <tr>
+        <td>{{ s.category }}</td>
+        <td><span class="badge {{ 'ok' if s.active else '' }}">{{ 'Yes' if s.active else 'No' }}</span></td>
+        <td>{{ s.interval }}</td>
+        <td class="kesh">{{ s.pages }}</td>
+        <td>{{ 'Yes' if s.detail else 'No' }}</td>
+        <td class="muted">{{ s.next_run_at or "—" }}</td>
+        <td class="muted">{{ s.last_run_at or "—" }}</td>
+        <td>
+          {% if s.enabled %}
+          <form method="post" action="{{ url_for('schedule_toggle', category=s.category) }}" style="display:inline">
+            <button class="btn btn-sm btn-outline btn-danger" type="submit" onclick="return confirm('Disable schedule for {{ s.category }}?')">Disable</button>
+          </form>
+          {% else %}
+          <form method="post" action="{{ url_for('schedule_toggle', category=s.category) }}" style="display:inline">
+            <button class="btn btn-sm btn-outline" type="submit">Enable</button>
+          </form>
+          {% endif %}
+          <form method="post" action="{{ url_for('schedule_configure', category=s.category) }}" style="display:inline;margin-left:0.3rem">
+            <input name="interval" type="hidden" value="{{ s.interval }}">
+            <input name="pages" type="hidden" value="{{ s.pages }}">
+            <input name="detail" type="hidden" value="{{ 'on' if s.detail else 'off' }}">
+            <button class="btn btn-sm btn-outline" type="submit">Configure</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="empty">No schedules configured yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<p class="muted"><a href="{{ url_for('index') }}">← Back to overview</a></p>
+{% endblock %}

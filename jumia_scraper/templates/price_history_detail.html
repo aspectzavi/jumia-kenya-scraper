@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block body %}
+<h1 class="card-title" style="font-size:1.5rem;margin-bottom:0.5rem;">{{ p.title }}</h1>
+<p class="muted" style="margin-bottom:1rem;">SKU: <code>{{ p.sku }}</code> &nbsp;|&nbsp; Category: {{ cat.slug if cat else p.category_id }}</p>
+
+<div class="card" style="margin-bottom:1rem;">
+  <div class="card-body" style="display:flex;flex-wrap:wrap;gap:1rem;align-items:flex-start">
+    <div style="flex:1;min-width:260px">
+      {% if p.image_url and p.image_url|length>5 %}
+      <img src="{{ p.image_url }}" style="max-width:100%;max-height:300px;border:1px solid var(--border);border-radius:8px">
+      {% else %}<div class="empty" style="padding:2rem">No image</div>{% endif %}
+    </div>
+    <div style="flex:2;min-width:260px">
+      <p style="font-size:1.75rem;font-weight:700">KSh {{ p.price_kes }}</p>
+      {% if p.old_price_kes %}<p class="muted" style="text-decoration:line-through">KSh {{ p.old_price_kes }}</p>{% endif %}
+      {% if is_all_time_low %}<span class="badge ok" style="font-size:0.9rem">🏆 ALL-TIME LOW</span>{% endif %}
+      {% if p.discount_pct %}<span class="badge-drop">-{{ p.discount_pct }}% (Jumia listed)</span>{% endif %}
+      <p class="muted">Rating: {{ p.rating or 'N/A' }} ({{ p.review_count }} reviews)</p>
+      <a class="btn btn-sm btn-primary" href="{{ p.url }}" target="_blank">Open on Jumia</a>
+      <a class="btn btn-sm btn-outline" href="{{ url_for('category_detail', slug=cat.slug) }}" style="margin-left:0.5rem">Back to {{ cat.slug }}</a>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:1rem;">
+  <div class="card-header"><div class="card-title">Price History Chart ({{ history | length }} observations)</div></div>
+  <div class="card-body">
+    <div style="margin:1rem 0;border:1px solid var(--border);border-radius:8px;background:var(--surface)">
+      <svg viewBox="0 0 600 220" width="100%" height="220" role="img" aria-label="Price history chart">
+        <defs>
+          <linearGradient id="grad1" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" style="stop-color:var(--accent);stop-opacity:0.3" />
+            <stop offset="100%" style="stop-color:var(--accent);stop-opacity:0.0" />
+          </linearGradient>
+        </defs>
+        <line x1="50" y1="30" x2="580" y2="30" stroke="var(--border)" stroke-width="1" />
+        <line x1="50" y1="130" x2="580" y2="130" stroke="var(--border)" stroke-width="1" />
+        <line x1="50" y1="200" x2="580" y2="200" stroke="var(--border)" stroke-width="1" />
+        <text x="40" y="35" font-size="11" fill="var(--muted)" text-anchor="end">{{ chart_max }}</text>
+        <text x="40" y="135" font-size="11" fill="var(--muted)" text-anchor="end">{{ (chart_max + chart_min) // 2 }}</text>
+        <text x="40" y="205" font-size="11" fill="var(--muted)" text-anchor="end">{{ chart_min }}</text>
+        {% set n = history | length %}
+        {% set x_step = 530 // (n - 1) if n > 1 else 0 %}
+        {% for h in history %}
+          {% set x = 50 + (loop.index0 * x_step) %}
+          {% set y = 200 - ((h.price_kes - chart_min) * 170 // ((chart_max - chart_min) or 1)) %}
+          <circle cx="{{ x }}" cy="{{ y }}" r="3" fill="var(--accent)" />
+          <title>KSh {{ h.price_kes }} on {{ h.date_str }}</title>
+        {% endfor %}
+        <polyline points="{{ chart_points }}" fill="none" stroke="var(--accent)" stroke-width="2" />
+        {% if n > 1 %}
+        <polygon points="{{ chart_points }} {{ 50 + ((n - 1) * x_step) }},200 50,200" fill="url(#grad1)" />
+        {% endif %}
+        {% for h in history %}
+          {% if n == 1 or loop.index0 % 3 == 0 or loop.last %}
+          <text x="{{ 50 + (loop.index0 * x_step) }}" y="215" font-size="9" fill="var(--muted)" text-anchor="middle">{{ h.date_str }}</text>
+          {% endif %}
+        {% endfor %}
+      </svg>
+      <p class="muted" style="text-align:center;font-size:0.9rem">{{ n }} price observations</p>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:1rem;">
+  <div class="card-header"><div class="card-title">Price History Table</div></div>
+  <div class="card-body">
+    <table>
+      <thead><tr><th>Date</th><th class="kesh" style="text-align:right;">Price</th><th>Change</th></tr></thead>
+      <tbody>
+      {% for h in history | reverse %}
+      <tr>
+        <td>{{ h.date_str }}</td>
+        <td class="kesh">KSh {{ h.price_kes }}</td>
+        <td>
+          {% if loop.index > 1 %}
+            {% set prev = history[loop.index - 2].price_kes %}
+            {% if h.price_kes < prev %}<span class="badge-drop">-{{ ((prev - h.price_kes) / prev * 100)|round(0) }}%</span>
+            {% elif h.price_kes > prev %}<span style="color:var(--success);">+{{ ((h.price_kes - prev) / prev * 100)|round(0) }}%</span>
+            {% else %}—{% endif %}
+          {% else %}—{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

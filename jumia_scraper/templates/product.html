@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block body %}
+<h1 class="card-title" style="font-size:1.5rem;margin-bottom:0.5rem;">{{ p.title }}</h1>
+<p class="muted" style="margin-bottom:1rem;">{{ p.description[:200] + '...' if p.description and p.description|length>200 else (p.description or '') }}</p>
+
+<div class="card" style="margin-bottom:1rem;">
+  <div class="card-body" style="display:flex;flex-wrap:wrap;gap:1rem;align-items:flex-start">
+    <div style="flex:1;min-width:260px">
+      {% if p.image_url and p.image_url|length>5 %}
+      <img src="{{ p.image_url }}" style="max-width:100%;max-height:400px;border:1px solid var(--border);border-radius:8px">
+      {% else %}<div class="empty" style="padding:2rem">No image</div>{% endif %}
+    </div>
+    <div style="flex:2;min-width:260px">
+      <p class="muted" style="font-size:0.85rem;">SKU: <code>{{ p.sku }}</code> &nbsp;|&nbsp; Category: {{ cat.slug if cat else p.category_id }} &nbsp;|&nbsp; Scraped: {{ p.scraped_at }} &nbsp;|&nbsp; Updated: {{ p.updated_at }}</p>
+      <p style="font-size:1.75rem;font-weight:700">{% if p.price_kes %}KSh {{ p.price_kes }}{% else %}Price not available{% endif %}</p>
+      {% if p.old_price_kes %}<p class="muted" style="text-decoration:line-through">KSh {{ p.old_price_kes }}</p>{% endif %}
+      {% if p.discount_pct %}<span class="badge-drop">-{{ p.discount_pct }}%</span>{% endif %}
+      {% if p.is_express %}<span class="badge info">Jumia Express</span>{% endif %}
+      {% if p.is_official_store %}<span class="badge info">Official Store</span>{% endif %}
+      {% if is_all_time_low %}<span class="badge ok">🏆 All-Time Low</span>{% endif %}
+      <p>{% if p.rating is not none %}{{ p.rating }}★ ({{ p.review_count }} reviews){% else %}No rating{% endif %}</p>
+      <a class="btn btn-sm btn-primary" href="{{ p.url }}" target="_blank">Open on Jumia</a>
+      <form method="post" action="{{ url_for('watchlist_add') }}" style="display:inline;margin-left:0.5rem">
+        <input name="sku" type="hidden" value="{{ p.sku }}">
+        <input name="contact_type" type="hidden" value="telegram">
+        <input name="contact_value" type="hidden" value="">
+        <button class="btn btn-sm btn-outline" type="submit">🎯 Watch</button>
+      </form>
+      <form method="post" action="{{ url_for('product_refresh', sku=p.sku) }}" style="display:inline;margin-left:0.5rem">
+        <button class="btn btn-sm btn-outline" type="submit">Refresh this product</button>
+      </form>
+      {% if cat %}
+      <a class="btn btn-sm btn-outline" href="{{ url_for('category_detail', slug=cat.slug) }}" style="margin-left:0.5rem">Back to {{ cat.slug }}</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if p.description %}
+<div class="card" style="margin-bottom:1rem;">
+  <div class="card-header"><div class="card-title">Description</div></div>
+  <div class="card-body"><p style="white-space:pre-wrap;line-height:1.6">{{ p.description }}</p></div>
+</div>
+{% endif %}
+
+{% if specs %}
+<div class="card" style="margin-bottom:1rem;">
+  <div class="card-header"><div class="card-title">Specifications</div></div>
+  <div class="card-body">
+    <table>
+      <thead><tr><th style="width:40%;">Key</th><th>Value</th></tr></thead>
+      <tbody>
+      {% for s in specs %}
+      <tr><td>{{ s.key }}</td><td>{{ s.value }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if images %}
+<div class="card" style="margin-bottom:1rem;">
+  <div class="card-header"><div class="card-title">Images</div></div>
+  <div class="card-body" style="display:flex;flex-wrap:wrap;gap:0.5rem">
+  {% for i in images %}
+    <img src="{{ i.url }}" style="width:90px;height:90px;object-fit:cover;border:1px solid var(--border);border-radius:6px" title="{{ i.position }}">
+  {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{% if history | length > 1 %}
+<div class="card" style="margin-bottom:1rem;">
+  <div class="card-header">
+    <div class="card-title">Price Trend</div>
+    <a class="btn btn-sm btn-outline" href="{{ url_for('price_history_detail', sku=p.sku) }}">Full History</a>
+  </div>
+  <div class="card-body">
+    <div style="margin:1rem 0;border:1px solid var(--border);border-radius:8px;background:var(--surface)">
+      <svg viewBox="0 0 600 220" width="100%" height="220" role="img" aria-label="Price trend chart">
+        <defs>
+          <linearGradient id="grad1" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" style="stop-color:var(--accent);stop-opacity:0.3" />
+            <stop offset="100%" style="stop-color:var(--accent);stop-opacity:0.0" />
+          </linearGradient>
+        </defs>
+        <line x1="50" y1="30" x2="580" y2="30" stroke="var(--border)" stroke-width="1" />
+        <line x1="50" y1="130" x2="580" y2="130" stroke="var(--border)" stroke-width="1" />
+        <line x1="50" y1="200" x2="580" y2="200" stroke="var(--border)" stroke-width="1" />
+        <text x="40" y="35" font-size="11" fill="var(--muted)" text-anchor="end">{{ chart_max }}</text>
+        <text x="40" y="135" font-size="11" fill="var(--muted)" text-anchor="end">{{ (chart_max + chart_min) // 2 }}</text>
+        <text x="40" y="205" font-size="11" fill="var(--muted)" text-anchor="end">{{ chart_min }}</text>
+        {% set n = history | length %}
+        {% for h in history %}
+          {% set x = 50 + (loop.index0 * 530 // (n - 1)) %}
+          {% set y = 200 - ((h.price_kes - chart_min) * 170 // ((chart_max - chart_min) or 1)) %}
+          <circle cx="{{ x }}" cy="{{ y }}" r="3" fill="var(--accent)" />
+          <title>{{ h.price_kes }} on {{ h.date_str }}</title>
+        {% endfor %}
+        <polyline points="{{ chart_points }}" fill="none" stroke="var(--accent)" stroke-width="2" />
+        <polygon points="{{ chart_points }} {{ 50 + ((n - 1) * 530 // (n - 1)) }},200 50,200" fill="url(#grad1)" />
+        {% for h in history %}
+          {% if loop.index0 % 3 == 0 or loop.last %}
+          <text x="{{ 50 + (loop.index0 * 530 // (n - 1)) }}" y="215" font-size="9" fill="var(--muted)" text-anchor="middle">{{ h.date_str }}</text>
+          {% endif %}
+        {% endfor %}
+      </svg>
+      <p class="muted" style="text-align:center;font-size:0.9rem">{{ n }} price observations</p>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="empty" style="text-align:center;margin-bottom:1rem;">Not enough price history yet. Scrape again to build a trend chart.</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block body %}
+<h1 class="card-title" style="font-size:1.5rem;margin-bottom:0.5rem;">Price History</h1>
+<p class="muted" style="margin-bottom:1rem;">Products with recorded price history. All-time low means current price is the lowest you've ever scraped.</p>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Product</th><th>Category</th><th class="kesh" style="text-align:right;">Current Price</th><th class="muted kesh" style="text-align:right;">All-Time Low</th><th class="kesh" style="text-align:right;">Records</th><th>All-Time Low?</th><th>View</th></tr></thead>
+      <tbody>
+      {% for p in products %}
+      <tr>
+        <td>{{ p.title }}</td>
+        <td>{{ p.category_id }}</td>
+        <td class="kesh">KSh {{ p.price_kes }}</td>
+        <td class="muted kesh">KSh {{ p.min_price_ever }}</td>
+        <td class="kesh">{{ p.price_count }}</td>
+        <td><span class="badge {{ 'ok' if p.all_time_low else '' }}">{{ 'YES' if p.all_time_low else 'No' }}</span></td>
+        <td><a class="btn btn-sm btn-outline" href="{{ url_for('price_history_detail', sku=p.sku) }}">View Chart</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="empty">No price history yet. Run some scrapes first.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<p class="muted"><a href="{{ url_for('index') }}">← Back to overview</a></p>
+{% endblock %}

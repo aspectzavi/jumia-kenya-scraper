@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block body %}
+<h1 class="card-title" style="font-size:1.5rem;margin-bottom:0.5rem;">Telegram Subscribers</h1>
+<p class="muted" style="margin-bottom:1rem;">{{ active_count }} active subscriber{{ 's' if active_count != 1 else '' }}.</p>
+
+<form method="post" action="{{ url_for('send_alerts_route') }}" style="margin-bottom:1rem;display:flex;gap:0.5rem;align-items:center">
+  <button class="btn btn-primary" type="submit">Send price-drop alerts now</button>
+</form>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th class="kesh">Chat ID</th><th>Username</th><th>Name</th><th class="kesh">Min Drop %</th><th>Status</th><th>Subscribed</th><th>Last Alert</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for s in subs %}
+      <tr>
+        <td class="kesh">{{ s.chat_id }}</td>
+        <td>{{ s.username or '—' }}</td>
+        <td>{{ s.first_name or '—' }}</td>
+        <td class="kesh">{{ s.min_drop_pct }}%</td>
+        <td><span class="badge {{ 'ok' if s.active else '' }}">{{ 'Active' if s.active else 'Inactive' }}</span></td>
+        <td class="muted">{{ s.subscribed_at }}</td>
+        <td class="muted">{{ s.last_alert_at or 'Never' }}</td>
+        <td>
+          <form method="post" action="{{ url_for('subscriber_toggle', chat_id=s.chat_id) }}" style="display:inline">
+            <button class="btn btn-sm btn-outline" type="submit">{{ 'Disable' if s.active else 'Enable' }}</button>
+          </form>
+          <form method="post" action="{{ url_for('subscriber_delete', chat_id=s.chat_id) }}" style="display:inline;margin-left:0.3rem" onsubmit="return confirm('Delete subscriber {{ s.chat_id }}?')">
+            <button class="btn btn-sm btn-outline btn-danger" type="submit">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="empty">No subscribers yet. Users must send /start to the bot.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<p class="muted" style="margin-top:1rem;font-size:0.85rem;">
+  <b>Bot commands:</b> /start (subscribe), /stop (unsubscribe), /status, /threshold &lt;pct&gt;, /help<br>
+  <b>Env vars:</b> TELEGRAM_BOT_TOKEN (required), JUMIA_AFFILIATE_TAG (optional, for affiliate links)
+</p>
+<p class="muted"><a href="{{ url_for('index') }}">← Back to overview</a></p>
+{% endblock %}

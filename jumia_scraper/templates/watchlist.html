@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block body %}
+<h1 class="card-title" style="font-size:1.5rem;margin-bottom:0.5rem;">Watchlist</h1>
+<p class="muted" style="margin-bottom:1rem;">Track specific products and get alerts when prices hit your target.</p>
+
+<div class="card" style="margin-bottom:1rem;">
+  <div class="card-body">
+    <h2 style="font-size:1rem;margin-bottom:0.75rem;">Add to Watchlist</h2>
+    <form method="post" action="{{ url_for('watchlist_add') }}" style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap">
+      <input name="sku" type="text" placeholder="Product SKU" required class="form-control" style="width:180px;">
+      <label class="form-label" style="margin:0;font-size:0.85rem;">Type</label>
+      <select name="contact_type" class="form-control" style="width:140px;">
+        <option value="telegram">Telegram</option>
+        <option value="email">Email</option>
+        <option value="sms">SMS</option>
+      </select>
+      <input name="contact_value" type="text" placeholder="chat_id / email / phone" class="form-control" style="width:200px;">
+      <input name="target_price" type="number" placeholder="Target KSh" class="form-control" style="width:120px;">
+      <input name="min_drop_pct" type="number" placeholder="Min drop %" class="form-control" style="width:120px;">
+      <button class="btn btn-primary" type="submit">Add to Watchlist</button>
+    </form>
+    <p class="muted" style="margin-top:0.5rem;font-size:0.85rem;">Tip: Leave target_price empty to alert on any price drop from historical minimum.</p>
+  </div>
+</div>
+
+<h2 style="font-size:1rem;margin-bottom:0.5rem;">Active Watchlist</h2>
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>SKU</th><th>Product</th><th>Contact</th><th>Type</th><th class="kesh">Target</th><th class="kesh">Min Drop</th><th>Status</th><th>Added</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for item in items %}
+      {% set p = item.product_obj %}
+      <tr>
+        <td class="kesh">{{ item.sku }}</td>
+        <td>{{ p.title if p else 'Unknown' }}</td>
+        <td class="kesh">{{ item.contact_value }}</td>
+        <td>{{ item.contact_type }}</td>
+        <td class="kesh">{{ item.target_price if item.target_price else '—' }}</td>
+        <td class="kesh">{{ item.min_drop_pct if item.min_drop_pct else '—' }}%</td>
+        <td><span class="badge {{ 'ok' if item.active else '' }}">{{ 'Active' if item.active else 'Inactive' }}</span></td>
+        <td class="muted">{{ item.created_at[:10] }}</td>
+        <td>
+          {% if item.active %}
+          <form method="post" action="{{ url_for('watchlist_toggle', sku=item.sku) }}" style="display:inline">
+            <button class="btn btn-sm btn-outline btn-danger" type="submit" onclick="return confirm('Disable {{ item.sku }}?')">Disable</button>
+          </form>
+          {% else %}
+          <form method="post" action="{{ url_for('watchlist_toggle', sku=item.sku) }}" style="display:inline">
+            <button class="btn btn-sm btn-outline" type="submit">Enable</button>
+          </form>
+          {% endif %}
+          <form method="post" action="{{ url_for('watchlist_remove', sku=item.sku) }}" style="display:inline;margin-left:0.3rem" onsubmit="return confirm('Remove {{ item.sku }}?')">
+            <button class="btn btn-sm btn-outline btn-danger" type="submit">Remove</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="9" class="empty">No watchlist items yet. Add a product to get price-drop alerts.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<p class="muted"><a href="{{ url_for('index') }}">← Back to overview</a></p>
+{% endblock %}

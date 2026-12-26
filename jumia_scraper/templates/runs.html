@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block body %}
+<h1 class="card-title" style="font-size:1.5rem;margin-bottom:1rem;">Scrape Runs</h1>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Started</th><th>Finished</th><th>Category</th><th>Status</th><th class="kesh" style="text-align:right;">Pages</th><th class="kesh" style="text-align:right;">New</th><th class="kesh" style="text-align:right;">Updated</th><th>Error</th></tr></thead>
+      <tbody>
+      {% for r in runs %}
+      <tr>
+        <td>{{ r.started_at }}</td>
+        <td class="muted">{{ r.finished_at or "—" }}</td>
+        <td>{{ r.category }}</td>
+        <td><span class="badge {{ 'ok' if r.status=='done' else 'err' }}">{{ r.status }}</span></td>
+        <td class="kesh">{{ r.pages_scraped }}</td>
+        <td class="kesh">{{ r.products_new }}</td>
+        <td class="kesh">{{ r.products_updated }}</td>
+        <td class="muted">{{ r.error or "—" }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="empty">No runs yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
