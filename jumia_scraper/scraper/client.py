@@ -13,6 +13,7 @@ from ..config import (
     REQUEST_TIMEOUT,
     REQUESTS_PER_SECOND,
     MAX_RETRIES,
+    MAX_CONCURRENT_DETAILS,
 )
 
 
@@ -35,12 +36,16 @@ _limiter = RateLimiter(REQUESTS_PER_SECOND)
 
 
 class HttpClient:
-    def __init__(self):
+    def __init__(self, max_connections: int = MAX_CONCURRENT_DETAILS):
         self.client = httpx.Client(
             headers={"User-Agent": USER_AGENT, "Accept-Language": "en-KE,en;q=0.9"},
             timeout=REQUEST_TIMEOUT,
             follow_redirects=True,
             http2=False,
+            limits=httpx.Limits(
+                max_keepalive_connections=max_connections,
+                max_connections=max_connections * 2,
+            ),
         )
 
     def close(self) -> None:

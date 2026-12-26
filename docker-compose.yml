@@ -1,0 +1,65 @@
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: jumia-postgres
+    environment:
+      POSTGRES_DB: jumia
+      POSTGRES_USER: jumia
+      POSTGRES_PASSWORD: jumia_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jumia -d jumia"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  scraper:
+    build: .
+    container_name: jumia-scraper
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://jumia:jumia_password@postgres:5432/jumia
+      REQUESTS_PER_SECOND: "1.0"
+      MAX_CONCURRENT_CATEGORIES: "4"
+      MAX_CONCURRENT_DETAILS: "8"
+      SCRAPE_CATEGORIES: "smartphones,mobile-phones,tablets,laptops,televisions,refrigerators,washing-machines,air-conditioners,groceries,fashion,shoes,watches,beauty,baby-products,toys-games,home-office,furniture,kitchen-dining,sports-fitness,automotive,health,books"
+      SCRAPE_PAGES: "1"
+      SCRAPE_ALL_PAGES: "false"
+      SCRAPE_DETAIL: "true"
+      SCRAPE_FORCE: "false"
+      SCRAPE_MAX_AGE: "24"
+      SCRAPE_CONCURRENCY: "4"
+      # Telegram bot
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      JUMIA_AFFILIATE_TAG: ${JUMIA_AFFILIATE_TAG:-}
+      # Email (SMTP)
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-alerts@jumiascraper.local}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
+      # SMS (Africa's Talking)
+      AFRICASTALKING_USERNAME: ${AFRICASTALKING_USERNAME:-}
+      AFRICASTALKING_API_KEY: ${AFRICASTALKING_API_KEY:-}
+      AFRICASTALKING_SENDER_ID: ${AFRICASTALKING_SENDER_ID:-JUMIAALERT}
+      # SMS (Twilio)
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM_NUMBER: ${TWILIO_FROM_NUMBER:-}
+    volumes:
+      - scraper_snapshots:/app/snapshots
+    ports:
+      - "5000:5000"
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  scraper_snapshots:

@@ -18,7 +18,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Session, relationship, sessionmaker
 
-from .config import BASE_URL, DATABASE_URL
+from .config import BASE_URL, DATABASE_URL, DB_POOL_SIZE, DB_MAX_OVERFLOW, DB_POOL_TIMEOUT
 
 
 class Base(DeclarativeBase):
@@ -49,6 +49,7 @@ class Product(Base):
     url = Column(String(1024), nullable=False)
     title = Column(String(512), nullable=False)
     brand = Column(String(256))
+    seller_name = Column(String(256))  # Who's selling the product
     category_id = Column(Integer, ForeignKey("categories.id"), nullable=True, index=True)
     price_kes = Column(Integer)
     old_price_kes = Column(Integer)
@@ -57,6 +58,10 @@ class Product(Base):
     review_count = Column(Integer, default=0)
     is_express = Column(Boolean, default=False)
     is_official_store = Column(Boolean, default=False)
+    stock_status = Column(String(64))  # in_stock, out_of_stock, limited_stock
+    shipping_info = Column(String(256))  # Free shipping, delivery time, etc.
+    return_policy = Column(String(256))  # Return window, conditions
+    warranty = Column(String(256))  # Warranty period and type
     image_url = Column(String(1024))
     description = Column(Text)
     content_hash = Column(String(64))
@@ -117,7 +122,18 @@ class ScrapedUrl(Base):
 
 
 # Engine / session factory
-engine = create_engine(DATABASE_URL, echo=False, future=True)
+# For PostgreSQL, use connection pooling; SQLite ignores pool args.
+_is_sqlite = DATABASE_URL.startswith("sqlite")
+_engine_kwargs: dict = {}
+if not _is_sqlite:
+    _engine_kwargs.update(
+        pool_size=DB_POOL_SIZE,
+        max_overflow=DB_MAX_OVERFLOW,
+        pool_timeout=DB_POOL_TIMEOUT,
+        pool_pre_ping=True,
+    )
+
+engine = create_engine(DATABASE_URL, echo=False, future=True, **_engine_kwargs)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
 
 
@@ -142,9 +158,11 @@ def upsert_product(session: Session, data: dict) -> tuple[Product, bool]:
         prod = existing
 
     for field in (
-        "url", "title", "brand", "category_id", "price_kes", "old_price_kes",
-        "discount_pct", "rating", "review_count", "is_express",
-        "is_official_store", "image_url", "description", "content_hash",
+        "url", "title", "brand", "seller_name", "category_id", "price_kes",
+        "old_price_kes", "discount_pct", "rating", "review_count",
+        "is_express", "is_official_store", "stock_status", "shipping_info",
+        "return_policy", "warranty", "image_url", "description",
+        "content_hash",
     ):
         if field in data and data[field] is not None:
             setattr(prod, field, data[field])

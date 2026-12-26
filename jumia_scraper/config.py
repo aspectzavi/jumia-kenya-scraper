@@ -17,6 +17,9 @@ except ImportError:
 CONTACT_EMAIL = os.getenv("JUMIA_CONTACT_EMAIL", "scraper@example.com")
 USER_AGENT = f"JumiaKEScraper/1.0 (+mailto:{CONTACT_EMAIL})"
 
+# Telegram Bot token
+BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
+
 # Flask secret key for session signing
 SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-change-me")
 
@@ -28,8 +31,14 @@ REQUESTS_PER_SECOND = 1.0  # well under 200 RPM
 MAX_RETRIES = 3
 REQUEST_TIMEOUT = 30.0
 
-# SQLite by default; override with DATABASE_URL env var.
+# SQLite by default; override with DATABASE_URL env var for PostgreSQL.
+# Example: DATABASE_URL=postgresql+psycopg2://user:pass@localhost:5432/jumia
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///jumia.db")
+
+# Pool settings for PostgreSQL (ignored for SQLite).
+DB_POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "5"))
+DB_MAX_OVERFLOW = int(os.getenv("DB_MAX_OVERFLOW", "10"))
+DB_POOL_TIMEOUT = int(os.getenv("DB_POOL_TIMEOUT", "30"))
 
 # TTL for "fresh" data before re-scraping.
 DEFAULT_MAX_AGE_HOURS = 24
@@ -62,6 +71,10 @@ CATEGORIES: list[str] = [
 
 # Raw HTML snapshot directory (optional).
 SNAPSHOT_DIR = Path(os.getenv("JUMIA_SNAPSHOT_DIR", "snapshots"))
+
+# Concurrency settings for parallel category scraping.
+MAX_CONCURRENT_CATEGORIES = int(os.getenv("MAX_CONCURRENT_CATEGORIES", "4"))
+MAX_CONCURRENT_DETAILS = int(os.getenv("MAX_CONCURRENT_DETAILS", "8"))
 
 # Email (SMTP) configuration
 SMTP_HOST = os.getenv("SMTP_HOST", "")
