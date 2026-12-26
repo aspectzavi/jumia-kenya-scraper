@@ -97,25 +97,79 @@ async function scrapeEverything() {
     const btn = document.querySelector('button[onclick="scrapeEverything()"]');
     btn.disabled = true;
     btn.textContent = 'Scraping everything...';
-    const resp = await fetch('/scrape', {
-      method: 'POST',
-      body: new URLSearchParams({ category: 'smartphones', all_categories: 'on', pages: '1', all_pages: 'on', detail: 'off', force: 'off', max_age: '24', concurrency: '4' }),
-      headers: { 'X-Requested-With': 'XMLHttpRequest' }
-    });
-    if (resp.ok) {
-      const statusDiv = document.createElement('div');
-      statusDiv.className = 'status-box';
-      statusDiv.style.backgroundColor = '#e3f2fd';
-      statusDiv.style.border = '1px solid #2196f3';
-      statusDiv.style.borderRadius = '6px';
-      statusDiv.style.padding = '1rem';
-      statusDiv.style.marginTop = '1rem';
-      statusDiv.innerHTML = '🔄 <strong>Scraping everything in background...</strong> Check <a href="/runs">Scrape Runs</a> or <a href="/progress">Live Progress</a> for progress.';
-      document.querySelector('.card-body').appendChild(statusDiv);
+    
+    const statusDiv = document.createElement('div');
+    statusDiv.className = 'status-box';
+    statusDiv.style.backgroundColor = '#e3f2fd';
+    statusDiv.style.border = '1px solid #2196f3';
+    statusDiv.style.borderRadius = '6px';
+    statusDiv.style.padding = '1rem';
+    statusDiv.style.marginTop = '1rem';
+    statusDiv.innerHTML = '🔄 <strong>Scraping everything in background...</strong> Check <a href="/runs">Scrape Runs</a> or <a href="/progress">Live Progress</a> for progress.';
+    document.querySelector('.card-body').appendChild(statusDiv);
+    
+    try {
+      const resp = await fetch('/scrape', {
+        method: 'POST',
+        body: new URLSearchParams({ category: 'smartphones', all_categories: 'on', pages: '1', all_pages: 'on', detail: 'off', force: 'off', max_age: '24', concurrency: '4' }),
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+      });
+      
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}`);
+      }
+      
+      const result = await resp.json();
+      if (result.status !== 'started') {
+        throw new Error(result.message || 'Failed to start scrape');
+      }
+      
+      pollScrapeEverything();
+      
+    } catch(e) {
+      btn.disabled = false;
+      btn.textContent = '🚀 Scrape Everything (All Categories, All Pages)';
+      statusDiv.innerHTML = `❌ Failed to start: ${e.message}`;
+      statusDiv.style.color = 'var(--danger)';
+    }
+  }
+}
+
+async function pollScrapeEverything() {
+  const btn = document.querySelector('button[onclick="scrapeEverything()"]');
+  const statusDiv = document.querySelector('.status-box');
+  
+  try {
+    const r = await fetch('/scrape/progress/all');
+    const jobs = await r.json();
+    
+    let anyRunning = false;
+    let totalNew = 0, totalUpdated = 0, totalSkipped = 0, totalErrors = 0;
+    
+    for (const [slug, job] of Object.entries(jobs)) {
+      if (job.status === 'running') {
+        anyRunning = true;
+        totalNew += job.totals.new || 0;
+        totalUpdated += job.totals.updated || 0;
+        totalSkipped += job.totals.skipped || 0;
+        totalErrors += job.totals.errors || 0;
+      }
+    }
+    
+    if (anyRunning) {
+      statusDiv.innerHTML = `🔄 Scraping everything... New: ${totalNew}, Updated: ${totalUpdated}, Skipped: ${totalSkipped}, Errors: ${totalErrors}`;
+      setTimeout(pollScrapeEverything, 2000);
     } else {
       btn.disabled = false;
       btn.textContent = '🚀 Scrape Everything (All Categories, All Pages)';
+      statusDiv.innerHTML += '<br>✅ Scrape complete!';
+      statusDiv.style.color = 'var(--success)';
     }
+  } catch(e) {
+    btn.disabled = false;
+    btn.textContent = '🚀 Scrape Everything (All Categories, All Pages)';
+    statusDiv.innerHTML = `❌ Error checking status: ${e.message}`;
+    statusDiv.style.color = 'var(--danger)';
   }
 }
 
@@ -170,9 +224,7 @@ async function pollStatus(slug) {
   <div class="card-header">
     <div class="card-title">⚡ Live Scrape Progress</div>
   </div>
-  <div class="card-body" id="live-progress-container">
-    <div id="live-progress-content"></div>
-  </div>
+  <div class="card-body" id="live-progress-content"></div>
 </div>
 
 <script>

@@ -334,6 +334,8 @@ def scrape():
         finally:
             session.close()
         if not cats:
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return jsonify({"status": "error", "message": "No categories found in database."}), 400
             flash("No categories found in database. Scrape at least one category first.")
             return redirect(url_for("index"))
     else:
@@ -350,9 +352,29 @@ def scrape():
             job.start()
 
     if all_categories:
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            return jsonify({
+                "status": "started",
+                "category": "all",
+                "pages": len(cats),
+                "detail": detail,
+                "force": force,
+                "max_age": max_age,
+                "concurrency": concurrency,
+            })
         flash(f"Scrape started for all {len(cats)} categories (all_pages={all_pages}, force={force}).")
         return redirect(url_for("index"))
 
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return jsonify({
+            "status": "started",
+            "category": slug,
+            "pages": pages if not all_pages else "all",
+            "detail": detail,
+            "force": force,
+            "max_age": max_age,
+            "concurrency": concurrency,
+        })
     flash(f"Scrape started for {slug} ({'all pages' if all_pages else pages} page(s), detail={detail}, force={force}).")
     return redirect(url_for("category_detail", slug=slug))
 
