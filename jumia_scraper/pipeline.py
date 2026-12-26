@@ -244,6 +244,7 @@ def run(
     settings: ScrapeSettings,
     progress: Callable[[str], None] | None = None,
     resume: bool = False,
+    stop_event: threading.Event | None = None,
 ) -> dict:
     log = progress or logger.info
     init_db()
@@ -286,6 +287,14 @@ def run(
             except Exception as exc:
                 log(f"Category {slug} failed: {exc}")
                 totals["errors"] += 1
+
+            # Check if stop was requested
+            if stop_event and stop_event.is_set():
+                log("Stop requested, stopping remaining categories")
+                # Cancel remaining futures
+                for f in futures:
+                    f.cancel()
+                break
 
     # Send multi-channel price-drop alerts after all categories complete
     try:

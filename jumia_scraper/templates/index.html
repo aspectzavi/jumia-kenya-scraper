@@ -104,8 +104,13 @@ async function scrapeEverything() {
     });
     if (resp.ok) {
       const statusDiv = document.createElement('div');
-      statusDiv.className = 'st-badge';
-      statusDiv.innerHTML = '🔄 Scraping everything in background... Check <a href="/runs">Scrape Runs</a> for progress.';
+      statusDiv.className = 'status-box';
+      statusDiv.style.backgroundColor = '#e3f2fd';
+      statusDiv.style.border = '1px solid #2196f3';
+      statusDiv.style.borderRadius = '6px';
+      statusDiv.style.padding = '1rem';
+      statusDiv.style.marginTop = '1rem';
+      statusDiv.innerHTML = '🔄 <strong>Scraping everything in background...</strong> Check <a href="/runs">Scrape Runs</a> or <a href="/progress">Live Progress</a> for progress.';
       document.querySelector('.card-body').appendChild(statusDiv);
     } else {
       btn.disabled = false;

@@ -35,6 +35,7 @@ class ScrapeJob:
         self.status = "queued"  # queued | running | done | failed
         self.totals = {}
         self.error = ""
+        self.stop_event = threading.Event()
         self.thread = threading.Thread(target=self._run, daemon=True)
 
     def _run(self):
@@ -49,7 +50,7 @@ class ScrapeJob:
                 max_age_hours=self.max_age,
                 concurrency=self.concurrency,
             )
-            self.totals = run(settings, progress=lambda m: None)
+            self.totals = run(settings, progress=lambda m: None, resume=False, stop_event=self.stop_event)
             self.status = "done"
         except Exception as exc:  # noqa: BLE001
             self.status = "failed"
@@ -57,6 +58,9 @@ class ScrapeJob:
 
     def start(self):
         self.thread.start()
+
+    def stop(self):
+        self.stop_event.set()
 
 
 _jobs: dict[str, ScrapeJob] = {}
@@ -372,6 +376,27 @@ def scrape_status_all_view():
         statuses = {c: {"status": j.status, "totals": j.totals, "error": j.error}
                     for c, j in _jobs.items()}
     return jsonify(statuses)
+
+
+@app.route("/scrape/stop/<slug>", methods=["POST"])
+def scrape_stop(slug):
+    """Stop a running scrape for a specific category."""
+    with _jobs_lock:
+        job = _jobs.get(slug)
+    if job is None:
+        return jsonify({"status": "not_found", "message": f"No active scrape for {slug}"})
+    job.stop()
+    return jsonify({"status": "stopping", "category": slug})
+
+
+@app.route("/scrape/stop/all", methods=["POST"])
+def scrape_stop_all():
+    """Stop all running scrapes."""
+    with _jobs_lock:
+        for slug, job in _jobs.items():
+            if job.status in ("queued", "running"):
+                job.stop()
+    return jsonify({"status": "stopping_all", "count": len(_jobs)})
 
 
 @app.route("/scrape/progress/<slug>")
