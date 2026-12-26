@@ -48,37 +48,40 @@
   <div class="card-header">
     <div class="card-title">Quick Scrape</div>
   </div>
-  <form id="scrape-form" method="post" action="{{ url_for('scrape') }}" style="margin-bottom:1rem;display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap">
-    <div class="form-group" style="margin:0;">
-      <label class="form-label">Category</label>
-      <select name="slug" class="form-control">
-        {% for c in cats %}<option value="{{ c.slug }}">{{ c.slug }}</option>{% endfor %}
-      </select>
-    </div>
-    <label class="form-label" style="margin:0;align-self:center;"><input name="all_categories" type="checkbox" style="margin:0 0.4rem 0 0;"> All categories</label>
-    <div class="form-group" style="margin:0;">
-      <label class="form-label">Pages</label>
-      <input name="pages" type="number" min="1" value="1" class="form-control" style="width:90px;">
-    </div>
-    <label class="form-label" style="margin:0;align-self:center;"><input name="all_pages" type="checkbox" style="margin:0 0.4rem 0 0;"> All pages</label>
-    <label class="form-label" style="margin:0;align-self:center;"><input name="detail" type="checkbox" style="margin:0 0.4rem 0 0;"> Detail</label>
-    <label class="form-label" style="margin:0;align-self:center;"><input name="force" type="checkbox" style="margin:0 0.4rem 0 0;"> Force re-scrape</label>
-    <div class="form-group" style="margin:0;">
-      <label class="form-label">Max age (h)</label>
-      <input name="max_age" type="number" min="1" value="24" class="form-control" style="width:100px;">
-    </div>
-    <div class="form-group" style="margin:0;">
-      <label class="form-label">Concurrency</label>
-      <input name="concurrency" type="number" min="1" value="1" class="form-control" style="width:90px;">
-    </div>
-    <button class="btn btn-primary" type="submit" id="scrape-btn">Run Scraper</button>
-    <span id="scrape-status" style="margin-left:0.75rem;font-size:0.9rem;color:var(--muted)"></span>
-  </form>
+  <div class="card-body">
+    <form id="scrape-form" method="post" action="{{ url_for('scrape') }}" style="margin-bottom:1rem;display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap">
+      <div class="form-group" style="margin:0;">
+        <label class="form-label">Category</label>
+        <select name="slug" class="form-control">
+          {% for c in cats %}<option value="{{ c.slug }}">{{ c.slug }}</option>{% endfor %}
+        </select>
+      </div>
+      <label class="form-label" style="margin:0;align-self:center;"><input name="all_categories" type="checkbox" style="margin:0 0.4rem 0 0;"> All categories</label>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label">Pages</label>
+        <input name="pages" type="number" min="1" value="1" class="form-control" style="width:90px;">
+      </div>
+      <label class="form-label" style="margin:0;align-self:center;"><input name="all_pages" type="checkbox" style="margin:0 0.4rem 0 0;"> All pages</label>
+      <label class="form-label" style="margin:0;align-self:center;"><input name="detail" type="checkbox" style="margin:0 0.4rem 0 0;"> Detail</label>
+      <label class="form-label" style="margin:0;align-self:center;"><input name="force" type="checkbox" style="margin:0 0.4rem 0 0;"> Force re-scrape</label>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label">Max age (h)</label>
+        <input name="max_age" type="number" min="1" value="24" class="form-control" style="width:100px;">
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label">Concurrency</label>
+        <input name="concurrency" type="number" min="1" value="1" class="form-control" style="width:90px;">
+      </div>
+      <button class="btn btn-primary" type="submit" id="scrape-btn">Run Scraper</button>
+      <span id="scrape-status" style="margin-left:0.75rem;font-size:0.9rem;color:var(--muted)"></span>
+    </form>
 
-  <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.75rem;">
-    <button class="btn btn-sm btn-outline" type="button" onclick="submitForm('resume-form')">Resume interrupted runs</button>
-    <button class="btn btn-sm btn-outline" type="button" onclick="submitForm('initdb-form')">Init DB</button>
-    <button class="btn btn-sm btn-outline" type="button" onclick="submitForm('discover-form')">Discover categories</button>
+    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.75rem;">
+      <button class="btn btn-sm btn-outline" type="button" onclick="submitForm('resume-form')">Resume interrupted runs</button>
+      <button class="btn btn-sm btn-outline" type="button" onclick="submitForm('initdb-form')">Init DB</button>
+      <button class="btn btn-sm btn-outline" type="button" onclick="submitForm('discover-form')">Discover categories</button>
+      <button class="btn btn-primary" type="button" onclick="scrapeEverything()">🚀 Scrape Everything (All Categories, All Pages)</button>
+    </div>
   </div>
 </div>
 
@@ -88,6 +91,29 @@
 
 <script>
 function submitForm(formId){ document.getElementById(formId).submit(); }
+
+async function scrapeEverything() {
+  if(confirm('This will scrape ALL categories with ALL pages. This may take a long time. Continue?')) {
+    const btn = document.querySelector('button[onclick="scrapeEverything()"]');
+    btn.disabled = true;
+    btn.textContent = 'Scraping everything...';
+    const resp = await fetch('/scrape', {
+      method: 'POST',
+      body: new URLSearchParams({ category: 'smartphones', all_categories: 'on', pages: '1', all_pages: 'on', detail: 'off', force: 'off', max_age: '24', concurrency: '4' }),
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    });
+    if (resp.ok) {
+      const statusDiv = document.createElement('div');
+      statusDiv.className = 'st-badge';
+      statusDiv.innerHTML = '🔄 Scraping everything in background... Check <a href="/runs">Scrape Runs</a> for progress.';
+      document.querySelector('.card-body').appendChild(statusDiv);
+    } else {
+      btn.disabled = false;
+      btn.textContent = '🚀 Scrape Everything (All Categories, All Pages)';
+    }
+  }
+}
+
 const form = document.getElementById('scrape-form');
 const btn = document.getElementById('scrape-btn');
 const status = document.getElementById('scrape-status');
@@ -135,6 +161,61 @@ async function pollStatus(slug) {
 }
 </script>
 
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">⚡ Live Scrape Progress</div>
+  </div>
+  <div class="card-body" id="live-progress-container">
+    <div id="live-progress-content"></div>
+  </div>
+</div>
+
+<script>
+async function pollLiveProgress() {
+  try {
+    const r = await fetch('/scrape/progress/all');
+    const jobs = await r.json();
+    const container = document.getElementById('live-progress-content');
+    const activeJobs = Object.entries(jobs).filter(([slug, job]) => job.status === 'running');
+    
+    if (activeJobs.length === 0) {
+      container.innerHTML = '<div class="empty">No active scrapes running.</div>';
+    } else {
+      let html = '';
+      for (const [slug, job] of activeJobs) {
+        const pct = job.pages > 0 ? Math.round((job.page / Math.max(job.pages, 1)) * 100) : 0;
+        const barWidth = Math.min(pct, 100);
+        html += `
+        <div style="margin-bottom:1rem; border:1px solid var(--border); border-radius:8px; padding:1rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <strong style="font-size:1.1rem;">${slug}</span>
+              <span class="badge" style="background:var(--accent);color:white;">${job.status}</span>
+            </div>
+            <div class="kesh" style="font-size:0.9rem;">${job.pages}/${job.pages}</div>
+          </div>
+          <div style="margin-top:0.5rem;">
+            <div style="background:#f1f5f9;height:6px;border-radius:3px;overflow:hidden;">
+              <div style="background:var(--accent);height:100%;width:${pct}%;"></div>
+            </div>
+            <div class="hx-muted" style="font-size:0.8rem;margin-top:2px;">
+              Page ${job.page}/${job.pages} | Products found: ${job.products_found} | New: ${job.new} | Updated: ${job.updated} | Skipped: ${job.skipped} | Errors: ${job.errors}
+            </div>
+          </div>
+          ${job.current_product ? `<div class="hx-muted" style="font-size:0.75rem;margin-top:4px;">Current: ${job.current_product}</div>` : ''}
+        </div>
+        `;
+      }
+      container.innerHTML = html;
+    }
+  } catch(e) {
+    container.innerHTML = '<div class="empty">Unable to load progress.</div>';
+  }
+  setTimeout(pollLiveProgress, 2000);
+}
+pollLiveProgress();
+</script>
+
 <div class="card" style="margin-top:1.5rem;">
   <div class="card-header">
     <div class="card-title">Categories</div>
@@ -160,7 +241,7 @@ async function pollStatus(slug) {
   </div>
 </div>
 
-<div class="card">
+<div class="card" style="margin-top:1.5rem;">
   <div class="card-header">
     <div class="card-title">Recent Scrape Runs</div>
   </div>

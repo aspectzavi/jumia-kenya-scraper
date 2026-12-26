@@ -233,7 +233,6 @@ def _scrape_category(
                     active_jobs[slug]["status"] = "failed"
                     active_jobs[slug]["error"] = str(e)
                     active_jobs[slug]["finished_at"] = _now().isoformat()
-            raise
     finally:
         client.close()
         session.close()
